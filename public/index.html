@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Space Dogfight</title>
+  <style>
+    body { margin:0; background:#000; color:#fff; text-align:center; }
+    canvas { background:#111; }
+  </style>
+</head>
+<body>
+  <p>Arrows move, Space shoots. Open several tabs to play together.</p>
+  <canvas id="c" width="800" height="600"></canvas>
+  <script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const ws = new WebSocket(`ws://${location.host}/ws`);
+    let id = null;
+    let state = { players: [], bullets: [] };
+    const keys = { up:false, down:false, left:false, right:false };
+
+    ws.onmessage = e => {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'init') id = msg.id;
+      if (msg.type === 'state') state = msg;
+    };
+
+    function sendKeys() {
+      ws.send(JSON.stringify({ type: 'keys', keys }));
+    }
+    document.addEventListener('keydown', e => {
+      if (e.code === 'ArrowUp') keys.up = true;
+      if (e.code === 'ArrowDown') keys.down = true;
+      if (e.code === 'ArrowLeft') keys.left = true;
+      if (e.code === 'ArrowRight') keys.right = true;
+      if (e.code === 'Space') ws.send(JSON.stringify({ type:'shoot' }));
+      sendKeys();
+    });
+    document.addEventListener('keyup', e => {
+      if (e.code === 'ArrowUp') keys.up = false;
+      if (e.code === 'ArrowDown') keys.down = false;
+      if (e.code === 'ArrowLeft') keys.left = false;
+      if (e.code === 'ArrowRight') keys.right = false;
+      sendKeys();
+    });
+
+    function draw() {
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      for (const b of state.bullets) {
+        ctx.fillStyle = 'red';
+        ctx.fillRect(b.x-2, b.y-2, 4, 4);
+      }
+      for (const p of state.players) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.angle);
+        ctx.fillStyle = p.id === id ? 'white' : 'gray';
+        ctx.beginPath();
+        ctx.moveTo(10,0);
+        ctx.lineTo(-10,7);
+        ctx.lineTo(-10,-7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'green';
+        ctx.fillRect(-10,-12,p.hp*6,3);
+        ctx.restore();
+      }
+      requestAnimationFrame(draw);
+    }
+    draw();
+  </script>
+</body>
+</html>
